@@ -1,0 +1,163 @@
+---
+title: 'Setup'
+description: 'Install Foundry, clone the repository, and set up dependencies for the Polymarket CTF Exchange'
+---
+
+## Prerequisites
+
+Before you begin, ensure you have the following installed on your system:
+
+- **Git** - Version control system
+- **A Unix-like environment** - macOS, Linux, or WSL on Windows
+
+## Installation
+
+<Steps>
+  <Step title="Install Foundry">
+    Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.
+
+    Install Foundry using the following command:
+
+    ```bash
+    curl -L https://foundry.paradigm.xyz | bash
+    ```
+
+    After installation, run `foundryup` to install the latest versions of `forge`, `cast`, `anvil`, and `chisel`:
+
+    ```bash
+    foundryup
+    ```
+
+    <Note>
+      Foundry has daily updates. Run `foundryup` regularly to keep `forge` and `cast` up to date.
+    </Note>
+  </Step>
+
+  <Step title="Clone the Repository">
+    Clone the Polymarket CTF Exchange repository from GitHub:
+
+    ```bash
+    git clone https://github.com/Polymarket/ctf-exchange.git
+    cd ctf-exchange
+    ```
+  </Step>
+
+  <Step title="Install Dependencies">
+    The CTF Exchange uses Foundry's submodule system for dependencies. Install all required dependencies:
+
+    ```bash
+    forge install
+    ```
+
+    This will install all the dependencies specified in the project, including:
+    - OpenZeppelin contracts
+    - Conditional Tokens Framework
+    - Other necessary libraries
+  </Step>
+
+  <Step title="Verify Installation">
+    Verify that everything is set up correctly by running the test suite:
+
+    ```bash
+    forge test
+    ```
+
+    You should see all tests passing. This confirms that your development environment is properly configured.
+  </Step>
+</Steps>
+
+## Project Structure
+
+After installation, your project directory will have the following structure:
+
+```
+ctf-exchange/
+├── src/
+│   └── exchange/
+│       ├── CTFExchange.sol          # Main exchange contract
+│       ├── interfaces/              # Contract interfaces
+│       ├── libraries/               # Helper libraries
+│       ├── scripts/                 # Deployment scripts
+│       └── test/                    # Test files
+├── foundry.toml                     # Foundry configuration
+├── .env.example                     # Environment variables template
+└── README.md                        # Project documentation
+```
+
+## Foundry Configuration
+
+The project's `foundry.toml` file contains important configuration settings:
+
+```toml
+[profile.default]
+solc = "0.8.15"
+ffi = true
+gas_reports = ["*"]
+out = "out"
+optimizer_runs = 1000000
+
+[profile.default.fuzz]
+runs = 256
+
+[profile.intense.fuzz]
+runs = 10_000
+
+[fmt]
+line_length = 120
+tab_width = 4
+bracket_spacing = true
+wrap_comments = true
+single_line_statement_blocks = "single"
+```
+
+### Key Configuration Details
+
+<CardGroup cols={2}>
+  <Card title="Solidity Version" icon="code">
+    The project uses Solidity `0.8.15` for compilation
+  </Card>
+  
+  <Card title="Optimizer" icon="gauge-high">
+    Runs with 1,000,000 optimizer runs for maximum gas efficiency
+  </Card>
+  
+  <Card title="Fuzz Testing" icon="vial">
+    Default: 256 runs, Intense profile: 10,000 runs
+  </Card>
+  
+  <Card title="FFI Enabled" icon="terminal">
+    Foreign Function Interface is enabled for advanced testing
+  </Card>
+</CardGroup>
+
+## Managing Dependencies
+
+### Adding New Dependencies
+
+To install a new Foundry submodule:
+
+```bash
+forge install UserName/RepoName@CommitHash
+```
+
+### Removing Dependencies
+
+To remove a dependency:
+
+```bash
+forge remove UserName/RepoName
+```
+
+## Next Steps
+
+Now that you have the development environment set up, you can proceed to:
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="gear" href="/deployment/configuration">
+    Set up environment variables and deployment scripts
+  </Card>
+  
+  <Card title="Testing" icon="flask" href="/deployment/testing">
+    Learn about the testing framework and patterns
+  </Card>
+</CardGroup>

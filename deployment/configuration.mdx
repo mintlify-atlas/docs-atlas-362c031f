@@ -1,0 +1,323 @@
+---
+title: 'Configuration'
+description: 'Configure environment variables, deployment scripts, and contract parameters for the CTF Exchange'
+---
+
+## Environment Setup
+
+### Creating the Environment File
+
+The CTF Exchange requires specific environment variables for deployment. Create a `.env` file in the root directory:
+
+<Steps>
+  <Step title="Copy the Template">
+    Start by copying the example environment file:
+
+    ```bash
+    cp .env.example .env
+    ```
+  </Step>
+
+  <Step title="Configure Variables">
+    Open `.env` and configure the required variables:
+
+    ```bash
+    PK=your_private_key_here
+    ADMIN=0x_admin_address_here
+    RPC_URL=https://your_rpc_url_here
+    COLLATERAL=0x_collateral_token_address
+    CTF=0x_conditional_tokens_framework_address
+    PROXY_FACTORY=0x_proxy_factory_address
+    SAFE_FACTORY=0x_gnosis_safe_factory_address
+    ```
+  </Step>
+</Steps>
+
+### Environment Variables Reference
+
+<ParamField path="PK" type="string" required>
+  Private key of the deployer account. This account will deploy the exchange contract and will have initial admin privileges that are later renounced.
+</ParamField>
+
+<ParamField path="ADMIN" type="address" required>
+  Address that will be granted admin and operator roles after deployment. This address will maintain control after the deployer renounces their roles.
+</ParamField>
+
+<ParamField path="RPC_URL" type="string" required>
+  RPC endpoint for the target network (e.g., Polygon, Amoy testnet).
+</ParamField>
+
+<ParamField path="COLLATERAL" type="address" required>
+  Address of the ERC20 collateral token (e.g., USDC) used for trading.
+</ParamField>
+
+<ParamField path="CTF" type="address" required>
+  Address of the Conditional Tokens Framework (CTF) contract.
+</ParamField>
+
+<ParamField path="PROXY_FACTORY" type="address" required>
+  Address of the Polymarket proxy factory contract.
+</ParamField>
+
+<ParamField path="SAFE_FACTORY" type="address" required>
+  Address of the Gnosis Safe factory contract used for multisig support.
+</ParamField>
+
+<Warning>
+  Never commit your `.env` file to version control. The file is already included in `.gitignore` to prevent accidental exposure of sensitive information.
+</Warning>
+
+## Deployment Script
+
+### Understanding the Deployment Flow
+
+The exchange deployment script is located at `src/exchange/scripts/ExchangeDeployment.s.sol`. Here's how it works:
+
+```solidity
+function deployExchange(
+    address admin,
+    address collateral,
+    address ctf,
+    address proxyFactory,
+    address safeFactory
+) public returns (address exchange) {
+    vm.startBroadcast();
+
+    // Deploy the CTF Exchange contract
+    CTFExchange exch = new CTFExchange(
+        collateral,
+        ctf,
+        proxyFactory,
+        safeFactory
+    );
+
+    // Grant admin privileges to the admin address
+    exch.addAdmin(admin);
+    exch.addOperator(admin);
+
+    // Revoke the deployer's authorization
+    exch.renounceAdminRole();
+    exch.renounceOperatorRole();
+
+    exchange = address(exch);
+}
+```
+
+### Deployment Steps
+
+<Steps>
+  <Step title="Constructor Parameters">
+    The exchange is initialized with five critical parameters:
+
+    <CodeGroup>
+    ```solidity Constructor
+    new CTFExchange(
+        collateral,    // ERC20 token for settlements
+        ctf,           // Conditional Tokens Framework
+        proxyFactory,  // Polymarket proxy factory
+        safeFactory    // Gnosis Safe factory
+    )
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Admin Role Assignment">
+    The deployment script grants both admin and operator roles to the specified admin address:
+
+    - `addAdmin(admin)` - Grants administrative privileges
+    - `addOperator(admin)` - Grants operator privileges for trading operations
+  </Step>
+
+  <Step title="Deployer Role Renunciation">
+    For security, the deployer immediately renounces all privileges:
+
+    - `renounceAdminRole()` - Removes deployer's admin access
+    - `renounceOperatorRole()` - Removes deployer's operator access
+
+    <Note>
+      This ensures that only the designated admin address retains control over the exchange.
+    </Note>
+  </Step>
+</Steps>
+
+## Running the Deployment
+
+### Local Deployment (Testing)
+
+Test your deployment script on a local Anvil instance:
+
+<CodeGroup>
+```bash Start Anvil
+# Terminal 1: Start local node
+anvil
+```
+
+```bash Deploy Locally
+# Terminal 2: Deploy to local node
+forge script src/exchange/scripts/ExchangeDeployment.s.sol:ExchangeDeployment \
+  --rpc-url http://localhost:8545 \
+  --broadcast
+```
+</CodeGroup>
+
+### Testnet Deployment
+
+Deploy to a testnet (e.g., Amoy):
+
+```bash
+forge script src/exchange/scripts/ExchangeDeployment.s.sol:ExchangeDeployment \
+  --rpc-url $RPC_URL \
+  --private-key $PK \
+  --broadcast \
+  --verify
+```
+
+<Note>
+  The `--verify` flag will automatically verify your contract on the block explorer if you have an API key configured.
+</Note>
+
+### Production Deployment
+
+For mainnet deployment (e.g., Polygon), use additional safety flags:
+
+```bash
+forge script src/exchange/scripts/ExchangeDeployment.s.sol:ExchangeDeployment \
+  --rpc-url $RPC_URL \
+  --private-key $PK \
+  --broadcast \
+  --verify \
+  --slow \
+  --with-gas-price 50gwei
+```
+
+<Warning>
+  Always perform a dry run without `--broadcast` first to simulate the deployment and verify gas costs.
+</Warning>
+
+## Current Deployments
+
+The CTF Exchange is currently deployed on the following networks:
+
+<CardGroup cols={2}>
+  <Card title="Polygon Mainnet" icon="ethereum">
+    **Address:** `0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E`
+    
+    [View on Polygonscan →](https://polygonscan.com/address/0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E)
+  </Card>
+  
+  <Card title="Amoy Testnet" icon="flask">
+    **Address:** `0xdFE02Eb6733538f8Ea35D585af8DE5958AD99E40`
+    
+    [View on Amoy Explorer →](https://amoy.polygonscan.com/address/0xdfe02eb6733538f8ea35d585af8de5958ad99e40)
+  </Card>
+</CardGroup>
+
+## Configuration Options
+
+### Solidity Compiler Settings
+
+The compiler is configured in `foundry.toml` for optimal gas efficiency:
+
+```toml
+solc = "0.8.15"
+optimizer_runs = 1000000
+```
+
+- **Solidity Version:** 0.8.15 (tested and audited)
+- **Optimizer Runs:** 1,000,000 for maximum runtime gas optimization
+
+### Gas Reporting
+
+Gas reporting is enabled for all contracts:
+
+```toml
+gas_reports = ["*"]
+```
+
+Generate a gas report during testing:
+
+```bash
+forge test --gas-report
+```
+
+### Fuzz Testing Profiles
+
+Two fuzz testing profiles are available:
+
+<CodeGroup>
+```toml Default Profile
+[profile.default.fuzz]
+runs = 256
+```
+
+```toml Intense Profile
+[profile.intense.fuzz]
+runs = 10_000
+```
+</CodeGroup>
+
+Run tests with the intense profile:
+
+```bash
+FOUNDRY_PROFILE=intense forge test
+```
+
+## Post-Deployment Configuration
+
+### Registering Token Pairs
+
+After deployment, token pairs must be registered before trading can begin:
+
+```solidity
+// Admin must call registerToken for each outcome token pair
+exchange.registerToken(
+    token0,         // First outcome token ID
+    token1,         // Complementary token ID
+    conditionId     // Associated condition ID
+);
+```
+
+### Adding Operators
+
+Additional operators can be added for order matching:
+
+```solidity
+// Admin adds a new operator
+exchange.addOperator(operatorAddress);
+```
+
+### Pausing Trading
+
+In emergency situations, trading can be paused:
+
+```solidity
+// Admin pauses trading
+exchange.pauseTrading();
+
+// Resume trading when safe
+exchange.unpauseTrading();
+```
+
+## Security Considerations
+
+<Warning>
+  The CTF Exchange has been audited by ChainSecurity. Review the [audit report](https://github.com/Polymarket/ctf-exchange/blob/main/audit/ChainSecurity_Polymarket_Exchange_audit.pdf) before deployment.
+</Warning>
+
+<CardGroup cols={2}>
+  <Card title="Private Key Security" icon="key">
+    Never share or commit private keys. Use hardware wallets for production deployments.
+  </Card>
+  
+  <Card title="Admin Controls" icon="shield">
+    The admin address has significant control. Consider using a multisig wallet.
+  </Card>
+  
+  <Card title="Testing" icon="vial">
+    Always test deployments on testnet before mainnet deployment.
+  </Card>
+  
+  <Card title="Verification" icon="check">
+    Verify contract source code on block explorers for transparency.
+  </Card>
+</CardGroup>

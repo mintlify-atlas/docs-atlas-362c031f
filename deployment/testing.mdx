@@ -1,0 +1,538 @@
+---
+title: 'Testing'
+description: 'Run tests, understand test patterns, and generate gas snapshots for the CTF Exchange'
+---
+
+## Running Tests
+
+The Polymarket CTF Exchange uses Foundry's testing framework for comprehensive test coverage.
+
+### Basic Test Execution
+
+<CodeGroup>
+```bash All Tests
+# Run all tests
+forge test
+```
+
+```bash Verbose Output
+# Run with verbose output (-vvv shows stack traces)
+forge test -vvv
+```
+
+```bash Specific Pattern
+# Run tests matching a function name pattern
+forge test -m testFillOrder
+```
+
+```bash Specific Contract
+# Run tests in contracts matching a pattern
+forge test --mc CTFExchangeTest
+```
+</CodeGroup>
+
+### Verbosity Levels
+
+Foundry provides different verbosity levels for test output:
+
+<ParamField path="-v" type="flag">
+  Basic test results (pass/fail)
+</ParamField>
+
+<ParamField path="-vv" type="flag">
+  Shows logs emitted during tests
+</ParamField>
+
+<ParamField path="-vvv" type="flag">
+  Shows stack traces for failed tests (recommended for debugging)
+</ParamField>
+
+<ParamField path="-vvvv" type="flag">
+  Shows stack traces for all tests and setup
+</ParamField>
+
+<ParamField path="-vvvvv" type="flag">
+  Shows full internal EVM execution traces
+</ParamField>
+
+<Note>
+  Use `-vvv` when debugging failed tests to see detailed stack traces and revert reasons.
+</Note>
+
+## Test Structure
+
+### Base Test Contract
+
+All exchange tests inherit from `BaseExchangeTest.sol`, which provides common setup and utilities:
+
+```solidity
+contract BaseExchangeTest is TestHelper, IAuthEE, IFeesEE, IRegistryEE, IPausableEE, ITradingEE, ISignaturesEE {
+    USDC public usdc;
+    IConditionalTokens public ctf;
+    CTFExchange public exchange;
+
+    bytes32 public constant questionID = hex"1234";
+    bytes32 public conditionId;
+    uint256 public yes;
+    uint256 public no;
+
+    address public admin = alice;
+    uint256 internal bobPK = 0xB0B;
+    uint256 internal carlaPK = 0xCA414;
+    address public bob;
+    address public carla;
+
+    function setUp() public virtual {
+        // Initialize test accounts
+        bob = vm.addr(bobPK);
+        carla = vm.addr(carlaPK);
+
+        // Deploy mock USDC and CTF
+        usdc = new USDC();
+        ctf = IConditionalTokens(Deployer.ConditionalTokens());
+
+        // Prepare condition and position IDs
+        conditionId = _prepareCondition(admin, questionID);
+        yes = _getPositionId(2);
+        no = _getPositionId(1);
+
+        // Deploy exchange
+        vm.startPrank(admin);
+        exchange = new CTFExchange(address(usdc), address(ctf), address(0), address(0));
+        exchange.registerToken(yes, no, conditionId);
+        exchange.addOperator(bob);
+        exchange.addOperator(carla);
+        vm.stopPrank();
+    }
+}
+```
+
+### Helper Functions
+
+The base test provides useful helper functions:
+
+<CodeGroup>
+```solidity Order Creation
+// Create and sign an order
+function _createAndSignOrder(
+    uint256 pk,
+    uint256 tokenId,
+    uint256 makerAmount,
+    uint256 takerAmount,
+    Side side
+) internal returns (Order memory)
+```
+
+```solidity Token Minting
+// Mint test tokens for an address
+function _mintTestTokens(
+    address to,
+    address spender,
+    uint256 amount
+) internal
+```
+
+```solidity Balance Assertions
+// Assert collateral balance changes
+function assertCollateralBalance(address _who, uint256 _amount) public
+
+// Assert CTF token balance changes
+function assertCTFBalance(address _who, uint256 _tokenId, uint256 _amount) public
+```
+
+```solidity Balance Checkpoints
+// Checkpoint balances before operations
+function checkpointCollateral(address _who) public
+function checkpointCTF(address _who, uint256 _tokenId) public
+```
+</CodeGroup>
+
+## Test Categories
+
+### Core Exchange Tests (`CTFExchange.t.sol`)
+
+Tests for core exchange functionality:
+
+<AccordionGroup>
+  <Accordion title="Authorization Tests">
+    ```solidity
+    function testAuth() public
+    function testAuthRemoveAdmin() public
+    function testAuthNotAdmin() public
+    function testAuthRenounce() public
+    ```
+    
+    Tests admin and operator role management, including adding, removing, and renouncing roles.
+  </Accordion>
+
+  <Accordion title="Order Validation Tests">
+    ```solidity
+    function testValidate() public
+    function testValidateInvalidSig() public
+    function testValidateInvalidNonce() public
+    function testValidateInvalidExpiration() public
+    function testValidateDuplicateOrder() public
+    ```
+    
+    Tests order validation logic including signatures, nonces, expirations, and duplicate prevention.
+  </Accordion>
+
+  <Accordion title="Order Filling Tests">
+    ```solidity
+    function testFillOrder() public
+    function testFillOrderPartial() public
+    function testFillOrderWithFees() public
+    function testFuzzFillOrderWithFees(uint128 fillAmount, uint16 feeRateBps) public
+    ```
+    
+    Tests single order filling with various scenarios including partial fills and fee calculations.
+  </Accordion>
+
+  <Accordion title="Order Cancellation Tests">
+    ```solidity
+    function testCancelOrder(uint256 makerAmount, uint256 takerAmount, uint256 tokenId) public
+    function testCancelOrders(uint256 makerAmount, uint256 takerAmount, uint256 tokenId) public
+    function testCancelOrderNotOwner() public
+    ```
+    
+    Tests order cancellation functionality and permission checks.
+  </Accordion>
+
+  <Accordion title="Token Registration Tests">
+    ```solidity
+    function testRegisterToken(uint256 _token0, uint256 _token1, uint256 _conditionId) public
+    function testRegisterTokenRevertCases() public
+    ```
+    
+    Tests complementary token pair registration.
+  </Accordion>
+
+  <Accordion title="Pause/Unpause Tests">
+    ```solidity
+    function testPause() public
+    ```
+    
+    Tests emergency pause functionality for halting trading.
+  </Accordion>
+</AccordionGroup>
+
+### Order Matching Tests (`MatchOrders.t.sol`)
+
+Tests for batch order matching and atomic swaps:
+
+<Tabs>
+  <Tab title="Complementary Matching">
+    Tests matching BUY and SELL orders for the same token:
+
+    ```solidity
+    function testMatchTypeComplementary() public {
+        // YES buy vs YES sell orders
+        Order memory buy = _createAndSignOrder(bobPK, yes, 60_000_000, 100_000_000, Side.BUY);
+        Order memory sellA = _createAndSignOrder(carlaPK, yes, 50_000_000, 25_000_000, Side.SELL);
+        Order memory sellB = _createAndSignOrder(carlaPK, yes, 100_000_000, 50_000_000, Side.SELL);
+        
+        // Match orders...
+    }
+    ```
+
+    This tests direct token-to-collateral swaps.
+  </Tab>
+
+  <Tab title="Mint Matching">
+    Tests matching BUY orders for complementary tokens (mints new positions):
+
+    ```solidity
+    function testMatchTypeMint() public {
+        // YES buy vs NO buy - requires minting
+        Order memory buy = _createAndSignOrder(bobPK, yes, 60_000_000, 100_000_000, Side.BUY);
+        Order memory noBuy = _createAndSignOrder(carlaPK, no, 16_000_000, 40_000_000, Side.BUY);
+        
+        // Exchange mints YES and NO tokens from collateral
+    }
+    ```
+
+    This tests the exchange's ability to mint outcome tokens from collateral.
+  </Tab>
+
+  <Tab title="Merge Matching">
+    Tests matching SELL orders for complementary tokens (merges to collateral):
+
+    ```solidity
+    function testMatchTypeMerge() public {
+        // YES sell vs NO sell - merges to collateral
+        Order memory yesSell = _createAndSignOrder(bobPK, yes, 100_000_000, 60_000_000, Side.SELL);
+        Order memory noSell = _createAndSignOrder(carlaPK, no, 75_000_000, 30_000_000, Side.SELL);
+        
+        // Exchange merges YES and NO tokens back to collateral
+    }
+    ```
+
+    This tests the exchange's ability to merge outcome tokens back to collateral.
+  </Tab>
+</Tabs>
+
+### ERC-1271 Signature Tests (`ERC1271Signature.t.sol`)
+
+Tests for smart contract wallet signature validation using the ERC-1271 standard.
+
+## Fuzz Testing
+
+The exchange uses extensive fuzz testing to discover edge cases:
+
+### Fuzz Test Examples
+
+```solidity
+// Fuzz test with multiple parameters
+function testFuzzFillOrderWithFees(
+    uint128 fillAmount,
+    uint16 feeRateBps
+) public {
+    uint256 makerAmount = 50_000_000;
+    uint256 takerAmount = 100_000_000;
+
+    // Constrain inputs to valid ranges
+    vm.assume(
+        fillAmount <= makerAmount && 
+        feeRateBps < exchange.getMaxFeeRate()
+    );
+
+    // Test order filling with random parameters
+    Order memory order = _createAndSignOrderWithFee(
+        bobPK, yes, makerAmount, takerAmount, feeRateBps, Side.BUY
+    );
+    
+    // Verify behavior across parameter space
+}
+```
+
+### Fuzz Configuration
+
+Configure fuzz test runs in `foundry.toml`:
+
+<CodeGroup>
+```toml Default (256 runs)
+[profile.default.fuzz]
+runs = 256
+```
+
+```toml Intense (10,000 runs)
+[profile.intense.fuzz]
+runs = 10_000
+```
+</CodeGroup>
+
+Run intensive fuzz tests:
+
+```bash
+FOUNDRY_PROFILE=intense forge test
+```
+
+## Gas Snapshots
+
+The exchange includes gas snapshot tests to monitor gas efficiency:
+
+### Running Gas Snapshot Tests
+
+```bash
+forge test --match-contract GasSnapshots_Test --gas-report
+```
+
+### Gas Snapshot Test Patterns
+
+The `GasSnapshots.t.sol` file includes tests for various matching scenarios:
+
+<Tabs>
+  <Tab title="Complementary Matches">
+    ```solidity
+    function test_complementary_1maker() public {
+        vm.prank(bob);
+        vm.startSnapshotGas("complementary_1maker");
+        exchange.matchOrders(takerOrder, makerOrders, takerFillAmount, fillAmounts);
+        vm.stopSnapshotGas();
+    }
+
+    function test_complementary_5makers() public { /* ... */ }
+    function test_complementary_10makers() public { /* ... */ }
+    function test_complementary_20makers() public { /* ... */ }
+    ```
+  </Tab>
+
+  <Tab title="Mint Matches">
+    ```solidity
+    function test_mint_1maker() public {
+        vm.prank(bob);
+        vm.startSnapshotGas("mint_1maker");
+        exchange.matchOrders(takerOrder, makerOrders, takerFillAmount, fillAmounts);
+        vm.stopSnapshotGas();
+    }
+
+    function test_mint_5makers() public { /* ... */ }
+    function test_mint_10makers() public { /* ... */ }
+    function test_mint_20makers() public { /* ... */ }
+    ```
+  </Tab>
+
+  <Tab title="Merge Matches">
+    ```solidity
+    function test_merge_1maker() public {
+        vm.prank(bob);
+        vm.startSnapshotGas("merge_1maker");
+        exchange.matchOrders(takerOrder, makerOrders, takerFillAmount, fillAmounts);
+        vm.stopSnapshotGas();
+    }
+
+    function test_merge_5makers() public { /* ... */ }
+    function test_merge_10makers() public { /* ... */ }
+    function test_merge_20makers() public { /* ... */ }
+    ```
+  </Tab>
+
+  <Tab title="Combo Matches">
+    ```solidity
+    // Combo: complementary + mint
+    function test_combo_complementary_mint_10makers() public { /* ... */ }
+    function test_combo_complementary_mint_20makers() public { /* ... */ }
+
+    // Combo: complementary + merge
+    function test_combo_complementary_merge_10makers() public { /* ... */ }
+    function test_combo_complementary_merge_20makers() public { /* ... */ }
+    ```
+  </Tab>
+</Tabs>
+
+### Viewing Gas Reports
+
+Generate a detailed gas report:
+
+```bash
+forge test --gas-report
+```
+
+This outputs a table showing gas usage for each function:
+
+```
+| Contract       | Function              | min  | avg    | max    |
+|----------------|-----------------------|------|--------|--------|
+| CTFExchange    | fillOrder             | 2505 | 151203 | 186820 |
+| CTFExchange    | matchOrders           | 5320 | 231052 | 425316 |
+| CTFExchange    | cancelOrder           | 1234 | 12453  | 23672  |
+```
+
+### Saving Gas Snapshots
+
+Create a baseline snapshot:
+
+```bash
+forge snapshot --match-contract GasSnapshots_Test
+```
+
+This creates a `.gas-snapshot` file with gas measurements:
+
+```
+GasSnapshots_Test:test_complementary_1maker() (gas: 145283)
+GasSnapshots_Test:test_complementary_5makers() (gas: 523441)
+GasSnapshots_Test:test_mint_1maker() (gas: 198234)
+```
+
+### Comparing Snapshots
+
+After making changes, compare against the baseline:
+
+```bash
+forge snapshot --match-contract GasSnapshots_Test --diff
+```
+
+Output shows gas changes:
+
+```
+GasSnapshots_Test:test_complementary_1maker() (gas: -1245 (-0.86%))
+GasSnapshots_Test:test_mint_1maker() (gas: +523 (+0.26%))
+```
+
+## Coverage Reports
+
+Generate a test coverage report:
+
+```bash
+forge coverage
+```
+
+For detailed coverage with line-by-line breakdown:
+
+```bash
+forge coverage --report lcov
+genhtml lcov.info -o coverage
+open coverage/index.html
+```
+
+## Common Test Patterns
+
+### Expecting Reverts
+
+Test that functions revert with specific errors:
+
+```solidity
+function testAuthNotAdmin() public {
+    vm.expectRevert(NotAdmin.selector);
+    exchange.addAdmin(address(1));
+}
+```
+
+### Expecting Events
+
+Verify that events are emitted correctly:
+
+```solidity
+function testAuth() public {
+    vm.expectEmit(true, true, true, true);
+    emit NewAdmin(henry, admin);
+    
+    vm.startPrank(admin);
+    exchange.addAdmin(henry);
+    vm.stopPrank();
+}
+```
+
+### Checkpoint Pattern
+
+Test balance changes using checkpoints:
+
+```solidity
+function testFillOrder() public {
+    // Checkpoint balances before
+    checkpointCollateral(carla);
+    checkpointCTF(bob, yes);
+    
+    // Perform operation
+    vm.prank(carla);
+    exchange.fillOrder(order, 25_000_000);
+    
+    // Assert changes from checkpoint
+    assertCollateralBalance(carla, 25_000_000);
+    assertCTFBalance(bob, yes, 50_000_000);
+}
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use Descriptive Names" icon="tag">
+    Name test functions clearly: `testFillOrderWithFees` not `test1`
+  </Card>
+  
+  <Card title="Test Edge Cases" icon="triangle-exclamation">
+    Use fuzz testing to discover edge cases automatically
+  </Card>
+  
+  <Card title="Check Events" icon="bell">
+    Always verify that events are emitted with correct parameters
+  </Card>
+  
+  <Card title="Monitor Gas" icon="gauge">
+    Run gas snapshots before and after optimization changes
+  </Card>
+</CardGroup>
+
+<Note>
+  The CTF Exchange has extensive test coverage including unit tests, integration tests, fuzz tests, and gas benchmarks. Always run the full test suite before deployment.
+</Note>

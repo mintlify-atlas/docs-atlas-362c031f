@@ -1,0 +1,90 @@
+---
+title: Introduction
+description: Polymarket CTF Exchange - A hybrid-decentralized exchange protocol for Conditional Token Framework assets
+---
+
+# Polymarket CTF Exchange
+
+The Polymarket CTF Exchange is an exchange protocol that facilitates atomic swaps between [Conditional Tokens Framework (CTF)](https://docs.gnosis.io/conditionaltokens/) ERC1155 assets and an ERC20 collateral asset.
+
+<Note>
+  The CTF Exchange has been audited by Chainsecurity. The audit report is available in the [source repository](https://github.com/Polymarket/ctf-exchange/blob/main/audit/ChainSecurity_Polymarket_Exchange_audit.pdf).
+</Note>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Hybrid-Decentralized Model" icon="arrows-rotate" href="/how-it-works">
+    Combines offchain order matching with on-chain, non-custodial settlement for optimal performance and security
+  </Card>
+  
+  <Card title="Atomic Swaps" icon="exchange">
+    Facilitates trustless atomic swaps between binary outcome tokens (ERC1155) and collateral assets (ERC20)
+  </Card>
+  
+  <Card title="Advanced Matching" icon="chart-network">
+    Supports three matching scenarios: Normal, Mint, and Merge operations for complementary outcome tokens
+  </Card>
+  
+  <Card title="Symmetric Fees" icon="scale-balanced">
+    Implements symmetric fee structure that preserves market integrity for complementary binary options
+  </Card>
+  
+  <Card title="EIP-712 Signatures" icon="signature">
+    Orders represented as signed typed structured data following the EIP-712 standard
+  </Card>
+  
+  <Card title="Operator Model" icon="user-shield">
+    Designated operators provide matching and execution services while settlement remains on-chain
+  </Card>
+</CardGroup>
+
+## How It Works
+
+The exchange operates on a hybrid model:
+
+1. **Offchain Matching**: An operator provides matching, ordering, and execution services
+2. **Onchain Settlement**: All settlements happen on-chain, non-custodially according to signed order messages
+3. **Maker-Taker Model**: Orders are matched in either one-to-one or many-to-one (maker to taker) relationships
+
+<Info>
+  Price improvement from matched orders is captured by the taking agent, ensuring efficient market dynamics.
+</Info>
+
+## Get Started
+
+<CardGroup cols={2}>
+  <Card title="How It Works" icon="diagram-project" href="/how-it-works">
+    Understand the hybrid-decentralized exchange model and matching scenarios
+  </Card>
+  
+  <Card title="Deployments" icon="server" href="/deployments">
+    View production deployments on Polygon and Amoy testnet
+  </Card>
+  
+  <Card title="Core Concepts" icon="book" href="/concepts/matching-scenarios">
+    Learn about matching scenarios, fees, and order structure
+  </Card>
+  
+  <Card title="API Reference" icon="code" href="/api/ctf-exchange">
+    Explore the CTFExchange contract and trading functions
+  </Card>
+</CardGroup>
+
+## Contract Architecture
+
+The `CTFExchange` contract inherits from multiple mixins that define core functionality:
+
+- **Auth**: Access control for admin and operator roles
+- **Assets**: Management of collateral and CTF tokens
+- **Fees**: Symmetric fee calculation and distribution
+- **Trading**: Core matching and execution logic
+- **Signatures**: EIP-712 signature validation with ERC-1271 support
+- **NonceManager**: Order nonce tracking and cancellation
+- **Pausable**: Emergency pause functionality
+- **Registry**: Registered token management
+- **AssetOperations**: Mint and merge operations for complementary tokens
+
+<Warning>
+  The exchange requires operator privileges to execute trades. Only authorized operators can call trading functions.
+</Warning>

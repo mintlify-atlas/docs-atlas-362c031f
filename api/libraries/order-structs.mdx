@@ -1,0 +1,219 @@
+---
+title: 'OrderStructs'
+description: 'Order data structures, enums, and type definitions'
+---
+
+## Overview
+
+The OrderStructs library defines the core data structures and enums used throughout the Polymarket CTF Exchange for order management and matching.
+
+## ORDER_TYPEHASH
+
+EIP-712 type hash used for order signature verification.
+
+```solidity
+bytes32 constant ORDER_TYPEHASH = keccak256(
+    "Order(uint256 salt,address maker,address signer,address taker,uint256 tokenId,uint256 makerAmount,uint256 takerAmount,uint256 expiration,uint256 nonce,uint256 feeRateBps,uint8 side,uint8 signatureType)"
+);
+```
+
+## Order
+
+The main order struct representing a buy or sell order on the exchange.
+
+```solidity
+struct Order {
+    uint256 salt;
+    address maker;
+    address signer;
+    address taker;
+    uint256 tokenId;
+    uint256 makerAmount;
+    uint256 takerAmount;
+    uint256 expiration;
+    uint256 nonce;
+    uint256 feeRateBps;
+    Side side;
+    SignatureType signatureType;
+    bytes signature;
+}
+```
+
+### Fields
+
+<ParamField path="salt" type="uint256">
+  Unique salt to ensure entropy and uniqueness of order hashes
+</ParamField>
+
+<ParamField path="maker" type="address">
+  Maker of the order, i.e. the source of funds for the order
+</ParamField>
+
+<ParamField path="signer" type="address">
+  Signer of the order. For EOA signature types, must match the maker address
+</ParamField>
+
+<ParamField path="taker" type="address">
+  Address of the order taker. The zero address (`address(0)`) is used to indicate a public order that anyone can fill
+</ParamField>
+
+<ParamField path="tokenId" type="uint256">
+  Token ID of the CTF ERC1155 asset to be bought or sold
+  
+  - If `BUY`: This is the tokenId of the asset to be bought (makerAssetId)
+  - If `SELL`: This is the tokenId of the asset to be sold (takerAssetId)
+</ParamField>
+
+<ParamField path="makerAmount" type="uint256">
+  Maker amount, i.e. the maximum amount of tokens to be sold by the maker
+</ParamField>
+
+<ParamField path="takerAmount" type="uint256">
+  Taker amount, i.e. the minimum amount of tokens to be received by the maker
+</ParamField>
+
+<ParamField path="expiration" type="uint256">
+  Timestamp after which the order is expired and can no longer be filled
+</ParamField>
+
+<ParamField path="nonce" type="uint256">
+  Nonce used for onchain cancellations. Must match the maker's current nonce
+</ParamField>
+
+<ParamField path="feeRateBps" type="uint256">
+  Fee rate in basis points (bps) charged to the order maker on proceeds. 100 bps = 1%
+</ParamField>
+
+<ParamField path="side" type="Side">
+  The side of the order: `BUY` or `SELL`
+</ParamField>
+
+<ParamField path="signatureType" type="SignatureType">
+  Signature type used by the order: `EOA`, `POLY_PROXY`, `POLY_GNOSIS_SAFE`, or `POLY_1271`
+</ParamField>
+
+<ParamField path="signature" type="bytes">
+  The order signature bytes
+</ParamField>
+
+## OrderStatus
+
+Tracks the fill status of an order.
+
+```solidity
+struct OrderStatus {
+    bool isFilledOrCancelled;
+    uint256 remaining;
+}
+```
+
+### Fields
+
+<ParamField path="isFilledOrCancelled" type="bool">
+  Whether the order has been completely filled or cancelled
+</ParamField>
+
+<ParamField path="remaining" type="uint256">
+  Remaining maker amount that can still be filled. When this reaches 0, `isFilledOrCancelled` is set to `true`
+</ParamField>
+
+## Side
+
+Enum representing the side of an order.
+
+```solidity
+enum Side {
+    BUY,   // 0: buy order
+    SELL   // 1: sell order
+}
+```
+
+### Values
+
+<ResponseField name="BUY" type="uint8" value="0">
+  Buy order - maker is buying outcome tokens with collateral
+</ResponseField>
+
+<ResponseField name="SELL" type="uint8" value="1">
+  Sell order - maker is selling outcome tokens for collateral
+</ResponseField>
+
+## SignatureType
+
+Enum representing the signature type used for order validation.
+
+```solidity
+enum SignatureType {
+    EOA,              // 0
+    POLY_PROXY,       // 1
+    POLY_GNOSIS_SAFE, // 2
+    POLY_1271         // 3
+}
+```
+
+### Values
+
+<ResponseField name="EOA" type="uint8" value="0">
+  ECDSA EIP-712 signatures signed by Externally Owned Accounts (EOAs)
+</ResponseField>
+
+<ResponseField name="POLY_PROXY" type="uint8" value="1">
+  EIP-712 signatures signed by EOAs that own Polymarket Proxy wallets
+</ResponseField>
+
+<ResponseField name="POLY_GNOSIS_SAFE" type="uint8" value="2">
+  EIP-712 signatures signed by EOAs that own Polymarket Gnosis Safes
+</ResponseField>
+
+<ResponseField name="POLY_1271" type="uint8" value="3">
+  EIP-1271 signatures signed by smart contracts. Used by smart contract wallets or vaults
+</ResponseField>
+
+## MatchType
+
+Enum representing the type of match between two orders.
+
+```solidity
+enum MatchType {
+    COMPLEMENTARY, // 0
+    MINT,          // 1
+    MERGE          // 2
+}
+```
+
+### Values
+
+<ResponseField name="COMPLEMENTARY" type="uint8" value="0">
+  Buy vs sell - a buy order matched with a sell order
+</ResponseField>
+
+<ResponseField name="MINT" type="uint8" value="1">
+  Both buys - two buy orders matched together, requiring minting of new position tokens
+</ResponseField>
+
+<ResponseField name="MERGE" type="uint8" value="2">
+  Both sells - two sell orders matched together, resulting in merging of position tokens
+</ResponseField>
+
+## Usage Example
+
+```solidity
+import { Order, Side, SignatureType } from "exchange/libraries/OrderStructs.sol";
+
+// Create a buy order
+Order memory order = Order({
+    salt: 1,
+    maker: makerAddress,
+    signer: makerAddress,
+    taker: address(0), // Public order
+    tokenId: yesTokenId,
+    makerAmount: 50_000_000,  // Spending 50 USDC
+    takerAmount: 100_000_000, // Receiving 100 outcome tokens
+    expiration: block.timestamp + 1 days,
+    nonce: 0,
+    feeRateBps: 100, // 1% fee
+    side: Side.BUY,
+    signatureType: SignatureType.EOA,
+    signature: orderSignature
+});
+```

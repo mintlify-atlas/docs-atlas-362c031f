@@ -1,0 +1,118 @@
+---
+title: 'Security Audit'
+description: 'ChainSecurity audit report for Polymarket CTF Exchange'
+---
+
+## Overview
+
+The Polymarket CTF Exchange smart contracts have been audited by ChainSecurity, a leading blockchain security firm. The audit ensures that the protocol meets the highest standards of security and reliability.
+
+## Audit Report
+
+The comprehensive security audit was conducted by ChainSecurity and covers all core components of the CTF Exchange protocol.
+
+<Card title="ChainSecurity Audit Report" icon="shield-check" href="https://github.com/Polymarket/ctf-exchange/blob/main/audit/ChainSecurity_Polymarket_Exchange_audit.pdf">
+  View the complete security audit report
+</Card>
+
+### Audit Scope
+
+The audit covered the following key areas:
+
+<AccordionGroup>
+  <Accordion title="Core Exchange Logic">
+    - Order matching and execution (`CTFExchange.sol:58-89`)
+    - Asset operations and transfers
+    - Fee calculations and distributions
+    - Signature validation for multiple wallet types
+  </Accordion>
+
+  <Accordion title="Access Control">
+    - Admin and operator role management (`Auth.sol:8-83`)
+    - Role-based function restrictions
+    - Permission verification mechanisms
+  </Accordion>
+
+  <Accordion title="Security Mechanisms">
+    - Pausability controls (`Pausable.sol:6-23`)
+    - Reentrancy protection (`BaseExchange.sol:7`)
+    - Nonce management for replay protection (`NonceManager.sol:6-20`)
+  </Accordion>
+
+  <Accordion title="Token Registry">
+    - Token registration and validation (`Registry.sol:12-52`)
+    - Complement verification
+    - Condition ID tracking
+  </Accordion>
+</AccordionGroup>
+
+## Security Features
+
+The CTF Exchange implements multiple layers of security:
+
+### Reentrancy Protection
+
+<Note>
+  All state-changing functions use OpenZeppelin's `ReentrancyGuard` to prevent reentrancy attacks.
+</Note>
+
+The exchange inherits from `ReentrancyGuard` in `BaseExchange.sol:7`, ensuring that critical functions like `fillOrder`, `fillOrders`, and `matchOrders` cannot be reentered during execution.
+
+### Access Control
+
+The protocol implements a dual-role access control system:
+
+- **Admin Role**: Can pause/unpause trading, manage roles, configure factories, and register tokens
+- **Operator Role**: Can execute trades on behalf of users (`CTFExchange.sol:61-89`)
+
+### Signature Validation
+
+The exchange supports multiple signature types for enhanced security and compatibility:
+
+<CardGroup cols={2}>
+  <Card title="EOA Signatures" icon="key">
+    Standard ECDSA signatures for externally owned accounts
+  </Card>
+  <Card title="Proxy Wallets" icon="wallet">
+    Polymarket proxy wallet signatures with owner verification
+  </Card>
+  <Card title="Gnosis Safe" icon="shield">
+    Safe multisig wallet signatures
+  </Card>
+  <Card title="EIP-1271" icon="file-contract">
+    Smart contract signatures via EIP-1271 standard
+  </Card>
+</CardGroup>
+
+### Nonce Management
+
+Each user has an incrementable nonce that can be used to invalidate all outstanding orders:
+
+```solidity
+function incrementNonce() external
+function isValidNonce(address usr, uint256 nonce) public view returns (bool)
+```
+
+This provides users with an emergency mechanism to cancel all their orders at once.
+
+## Emergency Controls
+
+<Warning>
+  The exchange includes pausability controls that can halt all trading in case of security incidents.
+</Warning>
+
+Admins can pause trading using `pauseTrading()` and resume it with `unpauseTrading()`. When paused, all trading functions (`fillOrder`, `fillOrders`, `matchOrders`) will revert with a `Paused()` error.
+
+See [Admin Controls](/security/admin-controls) for more details on administrative functions.
+
+## Best Practices
+
+For integrators and operators working with the CTF Exchange, please review our [Security Best Practices](/security/best-practices) guide.
+
+## Contact
+
+If you discover a security vulnerability, please follow responsible disclosure practices:
+
+<Card title="Report Security Issues" icon="bug">
+  Contact the Polymarket team directly through official channels. Do not disclose vulnerabilities publicly.
+</Card>

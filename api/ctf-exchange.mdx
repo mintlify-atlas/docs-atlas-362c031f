@@ -1,0 +1,1007 @@
+---
+title: "CTFExchange"
+description: "Core binary limit order exchange contract for trading CTF assets"
+---
+
+## Overview
+
+The `CTFExchange` contract is the core binary limit order exchange for Polymarket. It implements comprehensive trading logic for Conditional Token Framework (CTF) assets through a modular architecture of inherited mixins.
+
+**Contract:** `CTFExchange`  
+**Inherits:** `BaseExchange`, `Auth`, `Assets`, `Fees`, `Pausable`, `AssetOperations`, `Hashing`, `NonceManager`, `Registry`, `Signatures`, `Trading`
+
+---
+
+## Constructor
+
+```solidity
+constructor(
+    address _collateral,
+    address _ctf,
+    address _proxyFactory,
+    address _safeFactory
+)
+```
+
+Initializes the CTFExchange contract with required addresses for collateral, conditional tokens, and wallet factories.
+
+<ParamField path="_collateral" type="address">
+  The ERC20 collateral token address (USDC)
+</ParamField>
+
+<ParamField path="_ctf" type="address">
+  The ERC1155 Conditional Token Framework contract address
+</ParamField>
+
+<ParamField path="_proxyFactory" type="address">
+  The Polymarket proxy wallet factory address
+</ParamField>
+
+<ParamField path="_safeFactory" type="address">
+  The Gnosis Safe factory contract address
+</ParamField>
+
+---
+
+## Trading Functions
+
+### fillOrder
+
+```solidity
+function fillOrder(Order memory order, uint256 fillAmount) external
+```
+
+Fills an order with the caller as the taker.
+
+<ParamField path="order" type="Order">
+  The order to be filled
+</ParamField>
+
+<ParamField path="fillAmount" type="uint256">
+  The amount to be filled, always in terms of the maker amount
+</ParamField>
+
+**Modifiers:** `nonReentrant`, `onlyOperator`, `notPaused`
+
+**Requirements:**
+- Caller must be an authorized operator
+- Trading must not be paused
+- Order must be valid and not expired
+- Order signature must be valid
+- Order must not be filled or cancelled
+
+### fillOrders
+
+```solidity
+function fillOrders(
+    Order[] memory orders,
+    uint256[] memory fillAmounts
+) external
+```
+
+Fills multiple orders in a single transaction.
+
+<ParamField path="orders" type="Order[]">
+  Array of orders to be filled
+</ParamField>
+
+<ParamField path="fillAmounts" type="uint256[]">
+  Array of amounts to be filled for each order, in terms of maker amounts
+</ParamField>
+
+**Modifiers:** `nonReentrant`, `onlyOperator`, `notPaused`
+
+**Requirements:**
+- Caller must be an authorized operator
+- Trading must not be paused
+- All orders must be valid
+
+### matchOrders
+
+```solidity
+function matchOrders(
+    Order memory takerOrder,
+    Order[] memory makerOrders,
+    uint256 takerFillAmount,
+    uint256[] memory makerFillAmounts
+) external
+```
+
+Matches a taker order against multiple maker orders.
+
+<ParamField path="takerOrder" type="Order">
+  The active taker order to be matched
+</ParamField>
+
+<ParamField path="makerOrders" type="Order[]">
+  Array of passive maker orders to match against
+</ParamField>
+
+<ParamField path="takerFillAmount" type="uint256">
+  Amount to fill on the taker order, in terms of maker amount
+</ParamField>
+
+<ParamField path="makerFillAmounts" type="uint256[]">
+  Array of amounts to fill on each maker order, in terms of maker amounts
+</ParamField>
+
+**Modifiers:** `nonReentrant`, `onlyOperator`, `notPaused`
+
+**Requirements:**
+- Caller must be an authorized operator
+- Trading must not be paused
+- Orders must be crossing (price overlap)
+- Token IDs must match or be complements
+
+---
+
+## Order Management Functions
+
+### validateOrder
+
+```solidity
+function validateOrder(Order memory order) public view
+```
+
+Validates an order without executing it.
+
+<ParamField path="order" type="Order">
+  The order to validate
+</ParamField>
+
+**Validation checks:**
+- Order has not expired
+- Signature is valid
+- Fee rate is within allowed maximum
+- Token ID is registered
+- Order is not already filled or cancelled
+- Nonce is valid
+
+### getOrderStatus
+
+```solidity
+function getOrderStatus(bytes32 orderHash) public view returns (OrderStatus memory)
+```
+
+Returns the current status of an order.
+
+<ParamField path="orderHash" type="bytes32">
+  The hash of the order to query
+</ParamField>
+
+**Returns:** `OrderStatus` struct containing:
+- `isFilledOrCancelled` (bool): Whether the order is filled or cancelled
+- `remaining` (uint256): Remaining amount available to fill
+
+### cancelOrder
+
+```solidity
+function cancelOrder(Order memory order) external
+```
+
+Cancels a single order. Can only be called by the order maker.
+
+<ParamField path="order" type="Order">
+  The order to cancel
+</ParamField>
+
+**Requirements:**
+- Caller must be the order maker
+- Order must not already be filled or cancelled
+
+### cancelOrders
+
+```solidity
+function cancelOrders(Order[] memory orders) external
+```
+
+Cancels multiple orders in a single transaction.
+
+<ParamField path="orders" type="Order[]">
+  Array of orders to cancel
+</ParamField>
+
+**Requirements:**
+- Caller must be the maker of all orders
+- Orders must not already be filled or cancelled
+
+---
+
+## Access Control Functions
+
+### addAdmin
+
+```solidity
+function addAdmin(address admin_) external
+```
+
+Adds a new admin to the exchange.
+
+<ParamField path="admin_" type="address">
+  Address to grant admin privileges
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+### addOperator
+
+```solidity
+function addOperator(address operator_) external
+```
+
+Adds a new operator to the exchange.
+
+<ParamField path="operator_" type="address">
+  Address to grant operator privileges
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+### removeAdmin
+
+```solidity
+function removeAdmin(address admin) external
+```
+
+Removes an admin from the exchange.
+
+<ParamField path="admin" type="address">
+  Address to revoke admin privileges from
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+### removeOperator
+
+```solidity
+function removeOperator(address operator) external
+```
+
+Removes an operator from the exchange.
+
+<ParamField path="operator" type="address">
+  Address to revoke operator privileges from
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+### renounceAdminRole
+
+```solidity
+function renounceAdminRole() external
+```
+
+Allows caller to renounce their own admin role.
+
+**Modifiers:** `onlyAdmin`
+
+### renounceOperatorRole
+
+```solidity
+function renounceOperatorRole() external
+```
+
+Allows caller to renounce their own operator role.
+
+**Modifiers:** `onlyOperator`
+
+### isAdmin
+
+```solidity
+function isAdmin(address usr) external view returns (bool)
+```
+
+Checks if an address has admin privileges.
+
+<ParamField path="usr" type="address">
+  Address to check
+</ParamField>
+
+**Returns:** `true` if the address is an admin
+
+### isOperator
+
+```solidity
+function isOperator(address usr) external view returns (bool)
+```
+
+Checks if an address has operator privileges.
+
+<ParamField path="usr" type="address">
+  Address to check
+</ParamField>
+
+**Returns:** `true` if the address is an operator
+
+---
+
+## Configuration Functions
+
+### pauseTrading
+
+```solidity
+function pauseTrading() external
+```
+
+Pauses all trading operations on the exchange.
+
+**Modifiers:** `onlyAdmin`
+
+### unpauseTrading
+
+```solidity
+function unpauseTrading() external
+```
+
+Resumes trading operations on the exchange.
+
+**Modifiers:** `onlyAdmin`
+
+### setProxyFactory
+
+```solidity
+function setProxyFactory(address _newProxyFactory) external
+```
+
+Updates the Polymarket proxy wallet factory address.
+
+<ParamField path="_newProxyFactory" type="address">
+  New proxy wallet factory address
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+### setSafeFactory
+
+```solidity
+function setSafeFactory(address _newSafeFactory) external
+```
+
+Updates the Gnosis Safe factory address.
+
+<ParamField path="_newSafeFactory" type="address">
+  New Safe factory address
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+### registerToken
+
+```solidity
+function registerToken(
+    uint256 token,
+    uint256 complement,
+    bytes32 conditionId
+) external
+```
+
+Registers a token pair (binary outcome) for trading on the exchange.
+
+<ParamField path="token" type="uint256">
+  The ERC1155 token ID to register
+</ParamField>
+
+<ParamField path="complement" type="uint256">
+  The complementary token ID (the other outcome)
+</ParamField>
+
+<ParamField path="conditionId" type="bytes32">
+  The CTF condition ID for this market
+</ParamField>
+
+**Modifiers:** `onlyAdmin`
+
+**Requirements:**
+- Token and complement must be different
+- Neither token can be zero
+- Tokens must not already be registered
+
+---
+
+## View Functions
+
+### getCollateral
+
+```solidity
+function getCollateral() public view returns (address)
+```
+
+Returns the collateral token address (USDC).
+
+**Returns:** Address of the ERC20 collateral token
+
+### getCtf
+
+```solidity
+function getCtf() public view returns (address)
+```
+
+Returns the Conditional Token Framework contract address.
+
+**Returns:** Address of the ERC1155 CTF contract
+
+### getMaxFeeRate
+
+```solidity
+function getMaxFeeRate() public pure returns (uint256)
+```
+
+Returns the maximum allowed fee rate in basis points.
+
+**Returns:** Maximum fee rate (1000 bips = 10%)
+
+### getConditionId
+
+```solidity
+function getConditionId(uint256 token) public view returns (bytes32)
+```
+
+Returns the condition ID for a registered token.
+
+<ParamField path="token" type="uint256">
+  The token ID to query
+</ParamField>
+
+**Returns:** The bytes32 condition ID
+
+### getComplement
+
+```solidity
+function getComplement(uint256 token) public view returns (uint256)
+```
+
+Returns the complement token ID for a given token.
+
+<ParamField path="token" type="uint256">
+  The token ID to query
+</ParamField>
+
+**Returns:** The complement token ID
+
+**Requirements:**
+- Token must be registered
+
+### validateComplement
+
+```solidity
+function validateComplement(uint256 token, uint256 complement) public view
+```
+
+Validates that two tokens are complements of each other.
+
+<ParamField path="token" type="uint256">
+  First token ID
+</ParamField>
+
+<ParamField path="complement" type="uint256">
+  Second token ID to validate as complement
+</ParamField>
+
+**Reverts:** If tokens are not complements
+
+### validateTokenId
+
+```solidity
+function validateTokenId(uint256 tokenId) public view
+```
+
+Validates that a token is registered for trading.
+
+<ParamField path="tokenId" type="uint256">
+  Token ID to validate
+</ParamField>
+
+**Reverts:** If token is not registered
+
+### getProxyFactory
+
+```solidity
+function getProxyFactory() public view returns (address)
+```
+
+Returns the Polymarket proxy wallet factory address.
+
+**Returns:** Proxy factory address
+
+### getSafeFactory
+
+```solidity
+function getSafeFactory() public view returns (address)
+```
+
+Returns the Gnosis Safe factory address.
+
+**Returns:** Safe factory address
+
+### getPolyProxyFactoryImplementation
+
+```solidity
+function getPolyProxyFactoryImplementation() public view returns (address)
+```
+
+Returns the implementation address used by the proxy factory.
+
+**Returns:** Proxy factory implementation address
+
+### getSafeFactoryImplementation
+
+```solidity
+function getSafeFactoryImplementation() public view returns (address)
+```
+
+Returns the master copy address used by the Safe factory.
+
+**Returns:** Safe factory master copy address
+
+### getPolyProxyWalletAddress
+
+```solidity
+function getPolyProxyWalletAddress(address _addr) public view returns (address)
+```
+
+Computes the Polymarket proxy wallet address for a given owner.
+
+<ParamField path="_addr" type="address">
+  Address of the wallet owner
+</ParamField>
+
+**Returns:** Computed proxy wallet address
+
+### getSafeAddress
+
+```solidity
+function getSafeAddress(address _addr) public view returns (address)
+```
+
+Computes the Gnosis Safe address for a given owner.
+
+<ParamField path="_addr" type="address">
+  Address of the safe owner
+</ParamField>
+
+**Returns:** Computed safe address
+
+### isValidNonce
+
+```solidity
+function isValidNonce(address usr, uint256 nonce) public view returns (bool)
+```
+
+Checks if a nonce is valid for a user.
+
+<ParamField path="usr" type="address">
+  User address
+</ParamField>
+
+<ParamField path="nonce" type="uint256">
+  Nonce to validate
+</ParamField>
+
+**Returns:** `true` if the nonce matches the user's current nonce
+
+### incrementNonce
+
+```solidity
+function incrementNonce() external
+```
+
+Increments the caller's nonce by 1, invalidating all orders with the previous nonce.
+
+---
+
+## Events
+
+### OrderFilled
+
+```solidity
+event OrderFilled(
+    bytes32 indexed orderHash,
+    address indexed maker,
+    address indexed taker,
+    uint256 makerAssetId,
+    uint256 takerAssetId,
+    uint256 makerAmountFilled,
+    uint256 takerAmountFilled,
+    uint256 fee
+)
+```
+
+Emitted when an order is filled.
+
+### OrdersMatched
+
+```solidity
+event OrdersMatched(
+    bytes32 indexed takerOrderHash,
+    address indexed takerOrderMaker,
+    uint256 makerAssetId,
+    uint256 takerAssetId,
+    uint256 makerAmountFilled,
+    uint256 takerAmountFilled
+)
+```
+
+Emitted when orders are matched against each other.
+
+### OrderCancelled
+
+```solidity
+event OrderCancelled(bytes32 indexed orderHash)
+```
+
+Emitted when an order is cancelled.
+
+### FeeCharged
+
+```solidity
+event FeeCharged(
+    address indexed receiver,
+    uint256 tokenId,
+    uint256 amount
+)
+```
+
+Emitted when a fee is charged.
+
+### NewAdmin
+
+```solidity
+event NewAdmin(
+    address indexed newAdminAddress,
+    address indexed admin
+)
+```
+
+Emitted when a new admin is added.
+
+### NewOperator
+
+```solidity
+event NewOperator(
+    address indexed newOperatorAddress,
+    address indexed admin
+)
+```
+
+Emitted when a new operator is added.
+
+### RemovedAdmin
+
+```solidity
+event RemovedAdmin(
+    address indexed removedAdmin,
+    address indexed admin
+)
+```
+
+Emitted when an admin is removed.
+
+### RemovedOperator
+
+```solidity
+event RemovedOperator(
+    address indexed removedOperator,
+    address indexed admin
+)
+```
+
+Emitted when an operator is removed.
+
+### TradingPaused
+
+```solidity
+event TradingPaused(address indexed pauser)
+```
+
+Emitted when trading is paused.
+
+### TradingUnpaused
+
+```solidity
+event TradingUnpaused(address indexed pauser)
+```
+
+Emitted when trading is unpaused.
+
+### TokenRegistered
+
+```solidity
+event TokenRegistered(
+    uint256 indexed token0,
+    uint256 indexed token1,
+    bytes32 indexed conditionId
+)
+```
+
+Emitted when a token pair is registered for trading.
+
+### ProxyFactoryUpdated
+
+```solidity
+event ProxyFactoryUpdated(
+    address indexed oldProxyFactory,
+    address indexed newProxyFactory
+)
+```
+
+Emitted when the proxy factory address is updated.
+
+### SafeFactoryUpdated
+
+```solidity
+event SafeFactoryUpdated(
+    address indexed oldSafeFactory,
+    address indexed newSafeFactory
+)
+```
+
+Emitted when the safe factory address is updated.
+
+---
+
+## Errors
+
+### NotAdmin
+
+```solidity
+error NotAdmin()
+```
+
+Thrown when a non-admin tries to call an admin-only function.
+
+### NotOperator
+
+```solidity
+error NotOperator()
+```
+
+Thrown when a non-operator tries to call an operator-only function.
+
+### NotOwner
+
+```solidity
+error NotOwner()
+```
+
+Thrown when trying to cancel an order not owned by the caller.
+
+### NotTaker
+
+```solidity
+error NotTaker()
+```
+
+Thrown when the caller is not the designated taker of an order.
+
+### OrderFilledOrCancelled
+
+```solidity
+error OrderFilledOrCancelled()
+```
+
+Thrown when trying to fill or cancel an order that is already filled or cancelled.
+
+### OrderExpired
+
+```solidity
+error OrderExpired()
+```
+
+Thrown when trying to fill an expired order.
+
+### InvalidNonce
+
+```solidity
+error InvalidNonce()
+```
+
+Thrown when an order has an invalid nonce.
+
+### MakingGtRemaining
+
+```solidity
+error MakingGtRemaining()
+```
+
+Thrown when trying to fill more than the remaining amount on an order.
+
+### NotCrossing
+
+```solidity
+error NotCrossing()
+```
+
+Thrown when orders don't have price overlap and cannot be matched.
+
+### TooLittleTokensReceived
+
+```solidity
+error TooLittleTokensReceived()
+```
+
+Thrown when a match operation doesn't generate enough tokens.
+
+### MismatchedTokenIds
+
+```solidity
+error MismatchedTokenIds()
+```
+
+Thrown when trying to match orders with incompatible token IDs.
+
+### FeeTooHigh
+
+```solidity
+error FeeTooHigh()
+```
+
+Thrown when an order specifies a fee higher than the maximum allowed.
+
+### InvalidSignature
+
+```solidity
+error InvalidSignature()
+```
+
+Thrown when an order signature is invalid.
+
+### InvalidComplement
+
+```solidity
+error InvalidComplement()
+```
+
+Thrown when validating tokens that are not complements.
+
+### InvalidTokenId
+
+```solidity
+error InvalidTokenId()
+```
+
+Thrown when a token ID is not registered or invalid.
+
+### AlreadyRegistered
+
+```solidity
+error AlreadyRegistered()
+```
+
+Thrown when trying to register a token that is already registered.
+
+### Paused
+
+```solidity
+error Paused()
+```
+
+Thrown when trying to trade while the exchange is paused.
+
+---
+
+## Data Structures
+
+### Order
+
+```solidity
+struct Order {
+    uint256 salt;
+    address maker;
+    address signer;
+    address taker;
+    uint256 tokenId;
+    uint256 makerAmount;
+    uint256 takerAmount;
+    uint256 expiration;
+    uint256 nonce;
+    uint256 feeRateBps;
+    Side side;
+    SignatureType signatureType;
+    bytes signature;
+}
+```
+
+<ParamField path="salt" type="uint256">
+  Unique salt to ensure order uniqueness
+</ParamField>
+
+<ParamField path="maker" type="address">
+  Address of the order maker (source of funds)
+</ParamField>
+
+<ParamField path="signer" type="address">
+  Address that signed the order
+</ParamField>
+
+<ParamField path="taker" type="address">
+  Designated taker address (zero address for public orders)
+</ParamField>
+
+<ParamField path="tokenId" type="uint256">
+  Token ID being bought (BUY) or sold (SELL)
+</ParamField>
+
+<ParamField path="makerAmount" type="uint256">
+  Maximum amount of tokens to be sold by maker
+</ParamField>
+
+<ParamField path="takerAmount" type="uint256">
+  Minimum amount of tokens to be received by maker
+</ParamField>
+
+<ParamField path="expiration" type="uint256">
+  Timestamp after which the order expires (0 = no expiration)
+</ParamField>
+
+<ParamField path="nonce" type="uint256">
+  Nonce for onchain cancellations
+</ParamField>
+
+<ParamField path="feeRateBps" type="uint256">
+  Fee rate in basis points charged to maker on proceeds
+</ParamField>
+
+<ParamField path="side" type="Side">
+  Order side: BUY (0) or SELL (1)
+</ParamField>
+
+<ParamField path="signatureType" type="SignatureType">
+  Type of signature: EOA (0), POLY_PROXY (1), POLY_GNOSIS_SAFE (2), or POLY_1271 (3)
+</ParamField>
+
+<ParamField path="signature" type="bytes">
+  The order signature
+</ParamField>
+
+### OrderStatus
+
+```solidity
+struct OrderStatus {
+    bool isFilledOrCancelled;
+    uint256 remaining;
+}
+```
+
+<ParamField path="isFilledOrCancelled" type="bool">
+  Whether the order is completely filled or has been cancelled
+</ParamField>
+
+<ParamField path="remaining" type="uint256">
+  Remaining maker amount available to fill
+</ParamField>
+
+### Side
+
+```solidity
+enum Side {
+    BUY,    // 0
+    SELL    // 1
+}
+```
+
+Order side enumeration.
+
+### SignatureType
+
+```solidity
+enum SignatureType {
+    EOA,                // 0: ECDSA signatures from EOAs
+    POLY_PROXY,         // 1: Signatures from Polymarket Proxy wallets
+    POLY_GNOSIS_SAFE,   // 2: Signatures from Polymarket Gnosis Safes
+    POLY_1271           // 3: EIP-1271 signatures from smart contracts
+}
+```
+
+Supported signature types.
+
+### MatchType
+
+```solidity
+enum MatchType {
+    COMPLEMENTARY,  // 0: Buy vs Sell (direct trade)
+    MINT,           // 1: Both buys (mint new tokens from collateral)
+    MERGE           // 2: Both sells (merge tokens into collateral)
+}
+```
+
+Types of order matching operations.

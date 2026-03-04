@@ -1,0 +1,190 @@
+---
+title: Deployments
+description: Production deployments of the Polymarket CTF Exchange
+---
+
+# Contract Deployments
+
+The Polymarket CTF Exchange is deployed on multiple networks for production and testing purposes.
+
+## Production Deployments
+
+<CardGroup cols={1}>
+  <Card title="Polygon Mainnet" icon="ethereum">
+    **Network**: Polygon (Chain ID: 137)
+    
+    **Contract Address**: [`0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E`](https://polygonscan.com/address/0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E)
+    
+    **Explorer**: [View on PolygonScan](https://polygonscan.com/address/0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E)
+    
+    This is the primary production deployment used by Polymarket for live trading.
+  </Card>
+</CardGroup>
+
+## Testnet Deployments
+
+<CardGroup cols={1}>
+  <Card title="Amoy Testnet" icon="flask">
+    **Network**: Amoy (Polygon Testnet)
+    
+    **Contract Address**: [`0xdFE02Eb6733538f8Ea35D585af8DE5958AD99E40`](https://amoy.polygonscan.com/address/0xdfe02eb6733538f8ea35d585af8de5958ad99e40)
+    
+    **Explorer**: [View on Amoy PolygonScan](https://amoy.polygonscan.com/address/0xdfe02eb6733538f8ea35d585af8de5958ad99e40)
+    
+    This deployment is used for testing and development purposes.
+  </Card>
+</CardGroup>
+
+## Deployment Details
+
+### Polygon Mainnet Configuration
+
+The Polygon mainnet deployment was initialized with the following constructor parameters:
+
+| Parameter | Address | Description |
+|-----------|---------|-------------|
+| **Collateral Token** | `0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174` | USDC on Polygon |
+| **CTF Contract** | `0x4D97DCd97eC945f40cF65F87097ACe5EA0476045` | Conditional Tokens Framework |
+| **Proxy Factory** | `0xaB45c5A4B0c941a2F231C04C3f49182e1A254052` | Gnosis Safe Proxy Factory |
+| **Safe Factory** | `0xaacFeEa03eb1561C4e67d661e40682Bd20E3541b` | Gnosis Safe Factory |
+
+<Note>
+  The exchange contract automatically approves the CTF contract to spend unlimited USDC, enabling efficient minting operations.
+</Note>
+
+### Deployment Process
+
+The deployment followed these steps:
+
+1. **Contract Creation**: Deploy CTFExchange with constructor parameters
+2. **Admin Setup**: Add authorized administrator address
+3. **Operator Setup**: Add authorized operator address
+4. **Role Renunciation**: Deployer renounces admin and operator roles
+5. **Verification**: Verify contract source code on block explorer
+
+<Warning>
+  The deployer address renounced all privileged roles after setup, transferring full control to the designated admin and operator addresses.
+</Warning>
+
+## Contract Information
+
+### Version
+
+The deployed contracts are built with:
+
+- **Solidity Version**: 0.8.15
+- **License**: MIT
+- **Contract Name**: `CTFExchange`
+
+### Dependencies
+
+The exchange integrates with:
+
+- [Conditional Tokens Framework (CTF)](https://docs.gnosis.io/conditionaltokens/) - For outcome token management
+- **USDC** - As the primary collateral asset
+- **Gnosis Safe** - For smart contract wallet signatures (ERC-1271)
+
+## Security
+
+### Audit
+
+<Card title="Chainsecurity Audit" icon="shield-check">
+  The CTF Exchange has been professionally audited by Chainsecurity.
+  
+  [View Audit Report](https://github.com/Polymarket/ctf-exchange/blob/main/audit/ChainSecurity_Polymarket_Exchange_audit.pdf)
+</Card>
+
+### Immutability
+
+The core exchange logic is immutable after deployment. However, administrators retain the following capabilities:
+
+- Add/remove operators
+- Add/remove administrators
+- Pause/unpause trading
+- Register new token complements
+- Update proxy factory addresses
+
+<Info>
+  These admin functions are necessary for operational flexibility but do not allow modification of core trading logic or user funds.
+</Info>
+
+## Network Information
+
+### Polygon Mainnet
+
+- **Chain ID**: 137
+- **RPC URL**: https://polygon-rpc.com
+- **Currency**: MATIC
+- **Block Explorer**: https://polygonscan.com
+
+### Amoy Testnet
+
+- **Chain ID**: 80002
+- **RPC URL**: https://rpc-amoy.polygon.technology
+- **Currency**: MATIC (testnet)
+- **Block Explorer**: https://amoy.polygonscan.com
+- **Faucet**: [Polygon Faucet](https://faucet.polygon.technology)
+
+## Interacting with Deployments
+
+### Using Web3 Libraries
+
+```javascript
+import { ethers } from 'ethers';
+
+const EXCHANGE_ADDRESS = '0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E';
+const provider = new ethers.providers.JsonRpcProvider('https://polygon-rpc.com');
+
+const exchange = new ethers.Contract(
+  EXCHANGE_ADDRESS,
+  CTFExchangeABI,
+  provider
+);
+```
+
+### Using Foundry
+
+```bash
+# Cast call to read contract state
+cast call 0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E \
+  "isValidNonce(address,uint256)" \
+  "0xYourAddress" \
+  "1" \
+  --rpc-url https://polygon-rpc.com
+```
+
+<Note>
+  For testing purposes, use the Amoy testnet deployment to avoid spending real MATIC on transaction fees.
+</Note>
+
+## Source Code
+
+The complete source code is available on GitHub:
+
+<Card title="GitHub Repository" icon="github" href="https://github.com/Polymarket/ctf-exchange">
+  View the full source code, tests, and deployment scripts on GitHub
+</Card>
+
+### Building from Source
+
+To build and test the contracts locally:
+
+```bash
+# Clone the repository
+git clone https://github.com/Polymarket/ctf-exchange.git
+cd ctf-exchange
+
+# Install Foundry (if not already installed)
+curl -L https://foundry.paradigm.xyz | bash
+foundryup
+
+# Run tests
+forge test
+
+# Run tests with verbosity
+forge test -vvv
+```
+
+<Info>
+  The project uses Foundry for development and testing. Make sure to run `foundryup` regularly to keep your Foundry installation up to date.
+</Info>
