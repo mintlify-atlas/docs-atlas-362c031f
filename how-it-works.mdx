@@ -72,7 +72,7 @@ Direct swap between outcome tokens and collateral.
 - **UserB** wants to SELL 50 token `A` @ $0.50 (receives 25 `C`)
 
 **Match Operation:**
-```
+```solidity
 matchOrders(makerOrder, [takerOrder], 50, [25])
 ```
 
@@ -90,7 +90,7 @@ When users buy complementary tokens, the exchange can mint new token sets from c
 - **UserB** wants to BUY 50 token `A'` @ $0.50 (offers 25 `C`)
 
 **Match Operation:**
-```
+```solidity
 matchOrders(makerOrder, [takerOrder], 25, 25)
 ```
 
@@ -113,7 +113,7 @@ When users sell complementary tokens, the exchange can merge them back into coll
 - **UserB** wants to SELL 100 token `A'` @ $0.50 (receives 50 `C`)
 
 **Match Operation:**
-```
+```solidity
 matchOrders(makerOrder, [takerOrder], 50, 50)
 ```
 
