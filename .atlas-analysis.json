@@ -1,0 +1,114 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "Polymarket CTF Exchange",
+  "projectDescription": "An exchange protocol for atomic swaps between Conditional Token Framework (CTF) ERC1155 assets and ERC20 collateral with hybrid-decentralized architecture.",
+  "theme": "aspen",
+  "primaryColor": "#7C65C1",
+  "lightColor": "#9B86D4",
+  "darkColor": "#5A4491",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "introduction",
+              "how-it-works",
+              "deployments"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/matching-scenarios",
+              "concepts/fee-structure",
+              "concepts/order-structure",
+              "concepts/signature-types"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/setup",
+              "deployment/configuration",
+              "deployment/testing"
+            ]
+          },
+          {
+            "group": "Security",
+            "pages": [
+              "security/audit",
+              "security/admin-controls",
+              "security/best-practices"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core Contract",
+            "pages": [
+              "api/ctf-exchange"
+            ]
+          },
+          {
+            "group": "Trading Functions",
+            "pages": [
+              "api/trading/fill-order",
+              "api/trading/fill-orders",
+              "api/trading/match-orders",
+              "api/trading/cancel-orders"
+            ]
+          },
+          {
+            "group": "Mixins",
+            "pages": [
+              "api/mixins/assets",
+              "api/mixins/auth",
+              "api/mixins/fees",
+              "api/mixins/hashing",
+              "api/mixins/nonce-manager",
+              "api/mixins/pausable",
+              "api/mixins/registry",
+              "api/mixins/signatures",
+              "api/mixins/asset-operations"
+            ]
+          },
+          {
+            "group": "Libraries",
+            "pages": [
+              "api/libraries/order-structs",
+              "api/libraries/calculator-helper"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Atomic swaps between ERC1155 CTF tokens and ERC20 collateral",
+    "Three matching scenarios: NORMAL, MINT, and MERGE for complementary tokens",
+    "Symmetric fee structure maintaining market integrity",
+    "EIP712 signature support with multiple signature types (EOA, Proxy, Gnosis Safe, ERC1271)",
+    "Hybrid-decentralized model with offchain matching and onchain settlement",
+    "Operator-based execution with admin controls for pausing and configuration"
+  ],
+  "publicApiSurface": [
+    "fillOrder(Order memory order, uint256 fillAmount)",
+    "fillOrders(Order[] memory orders, uint256[] memory fillAmounts)",
+    "matchOrders(Order memory takerOrder, Order[] memory makerOrders, uint256 takerFillAmount, uint256[] memory makerFillAmounts)",
+    "cancelOrder(Order memory order)",
+    "cancelOrders(Order[] memory orders)",
+    "validateOrder(Order memory order)",
+    "getOrderStatus(bytes32 orderHash)",
+    "pauseTrading()",
+    "unpauseTrading()",
+    "registerToken(uint256 token, uint256 complement, bytes32 conditionId)",
+    "setProxyFactory(address _newProxyFactory)",
+    "setSafeFactory(address _newSafeFactory)"
+  ]
+}
